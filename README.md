@@ -1,0 +1,86 @@
+# Interactive Neural Network
+
+Small neural networks written from scratch in plain JavaScript, built to be watched while they learn: neurons light up, weights change, and the error travels backwards through the layers.
+
+No frameworks and no dependencies. Backpropagation is written by hand in [`core/network.js`](core/network.js).
+
+The interface and the code comments are in Italian.
+
+![A spiral dataset separated by a network with two hidden layers](docs/points.png)
+
+## Getting started
+
+You need Node.js (developed with version 22).
+
+```bash
+npm start
+```
+
+Then open http://127.0.0.1:5173.
+
+## Two ways to watch
+
+**Microscope** (*Microscopio*) processes one example at a time, phase by phase: the input enters, activations move forward, the loss is computed, the error flows back, and each weight goes from its old value to the new one.
+
+![One training example, with the error flowing back through the network](docs/microscope.png)
+
+**Training** (*Addestramento*) runs from one step per second up to as fast as the browser allows, while the result and the loss curve update live.
+
+In both modes you can:
+
+- click a neuron to see its full calculation and what it responds to;
+- click the plane or the image to choose which point the network evaluates;
+- change layers, neurons, activation function, learning rate and batch size.
+
+## Exercises
+
+| Exercise | What the network learns | Status |
+|---|---|---|
+| 2D points | Separate two classes: clouds, circles, XOR, spirals | Ready |
+| Redraw an image | Predict a pixel's colour from its coordinates | Ready |
+| Handwritten digits | Recognise a digit you draw | Planned |
+| Lines on shapes | Find the corners of a shape and trace its sides | Planned |
+| Convolutional network | Learn filters that detect edges | Planned |
+
+![A smiley face redrawn by the network from pixel coordinates](docs/image.png)
+
+You can also load your own image in the second exercise. It is cropped and resized in the browser and never uploaded.
+
+### Things to try
+
+- **XOR with no hidden layers.** It cannot work: a single layer only draws a straight line.
+- **Spirals with 4 and 3 neurons, then with 8 and 8.** The first network is too small, however long you wait. For the second, use a learning rate of 0.03.
+- **The checkerboard** (*Scacchi*) **with 0 waves, then with 2.** With `x` and `y` alone the default network gets stuck. Adding sines and cosines of the coordinates lets it see fine detail.
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests compare the gradients from `backward()` with numerical ones, for every activation and loss function, and check that the networks actually learn.
+
+## Project structure
+
+```text
+core/        network, activations, sampling, step-by-step training
+viz/         network graph, neuron details, loss chart, shared page
+exercises/   data and view of each exercise
+tests/       gradient checks and learning tests
+server.js    local development server
+```
+
+### Adding an exercise
+
+Each exercise calls `runLab()` from [`viz/lab.js`](viz/lab.js), which handles the network, controls, graph and training loop. The exercise provides:
+
+| Property | Purpose |
+|---|---|
+| `title`, `subtitle`, `texts` | Page text and explanations |
+| `loss`, `defaults`, `limits`, `series` | Loss function (`bce` or `mse`), starting settings, slider limits, chart lines |
+| `dataControls`, `view` | HTML for its own controls and result panel |
+| `setup({ reload, pick })` | Connects those controls |
+| `load()` | Returns the samples and the input and output names |
+| `encode(at)` | Turns a position into network inputs |
+| `measure(viewer)` | Returns the loss and the statistics to show |
+| `draw(state)` | Draws the result panel |
