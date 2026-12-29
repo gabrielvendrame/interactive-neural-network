@@ -1,8 +1,8 @@
-import { mix, prepareCanvas, rgb, theme } from '../../viz/canvas.js';
-import { SIDE } from './mnist.js';
+import { prepareCanvas, theme } from './canvas.js';
+import { drawInk } from './pixels.js';
 
 const SIZE = 280; // risoluzione interna del disegno
-const STROKE = 24;
+const STROKE = 24; // 2,4 pixel su un'immagine 28 × 28
 
 // Riquadro in cui disegnare, che mostra anche le immagini del dataset.
 export class DrawingPad {
@@ -55,19 +55,18 @@ export class DrawingPad {
     return ink;
   }
 
-  draw({ x, drawn }) {
+  // overlay(ctx, lato) disegna sopra l'immagine.
+  draw({ x, drawn }, overlay) {
     this.showingDrawing = Boolean(drawn);
     const { ctx, width } = prepareCanvas(this.canvas);
     if (drawn) {
+      ctx.save();
       ctx.scale(width / SIZE, width / SIZE);
       this.paintStrokes(ctx, theme.ink);
-      return;
+      ctx.restore();
+    } else {
+      drawInk(ctx, x, { size: width });
     }
-    const cell = width / SIDE;
-    x.forEach((value, i) => {
-      if (!value) return;
-      ctx.fillStyle = rgb(mix(theme.surface, theme.ink, value));
-      ctx.fillRect((i % SIDE) * cell, Math.floor(i / SIDE) * cell, cell + 0.5, cell + 0.5);
-    });
+    overlay?.(ctx, width);
   }
 }

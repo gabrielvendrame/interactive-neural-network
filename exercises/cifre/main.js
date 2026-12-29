@@ -1,9 +1,10 @@
-import { format, prepareCanvas, signedColor } from '../../viz/canvas.js';
+import { format } from '../../viz/canvas.js';
+import { DrawingPad } from '../../viz/drawing-pad.js';
 import { runLab } from '../../viz/lab.js';
 import { segmented } from '../../viz/layout.js';
+import { drawInfluence, pixelNames, spread } from '../../viz/pixels.js';
 import { loadMnist, PIXELS, SIDE } from './mnist.js';
 import { normalizeDrawing } from './normalize.js';
-import { DrawingPad } from './pad.js';
 
 const $ = (id) => document.getElementById(id);
 const DIGITS = Array.from({ length: 10 }, (_, digit) => String(digit));
@@ -18,10 +19,6 @@ let lastViewer;
 
 const best = (output) => output.indexOf(Math.max(...output));
 const percent = (value) => `${format(value * 100, 0)}%`;
-const every = (samples, count) => {
-  const stride = Math.max(1, Math.floor(samples.length / count));
-  return samples.filter((_, i) => i % stride === 0).slice(0, count);
-};
 
 try {
   data = await loadMnist(fetchBytes);
@@ -91,10 +88,12 @@ function start() {
 
     load() {
       studied = data.train.slice(0, config.amount);
-      checked = { train: every(studied, 500), test: every(data.test, 1000) };
-      const inputs = Array.from({ length: PIXELS }, (_, i) =>
-        `pixel riga ${Math.floor(i / SIDE) + 1}, col. ${(i % SIDE) + 1}`);
-      return { samples: studied, names: { inputs, outputs: DIGITS, grid: SIDE }, probe: randomTest() };
+      checked = { train: spread(studied, 500), test: spread(data.test, 1000) };
+      return {
+        samples: studied,
+        names: { inputs: pixelNames(SIDE), outputs: DIGITS, grid: SIDE },
+        probe: randomTest(),
+      };
     },
 
     encode: ({ x }) => x,
@@ -116,7 +115,7 @@ function start() {
       const ready = !trace || trace.forwardTo === network.layers.length - 1;
       drawBars(ready ? (trace ? network : viewer).output : null);
       $('reason-title').textContent = selected.layer < 0 ? 'Scegli un neurone' : `Cosa cerca: ${name}`;
-      drawReason(selected.layer < 0 ? null : viewer.inputGradient(selected));
+      drawInfluence($('reason'), selected.layer < 0 ? null : viewer.inputGradient(selected));
     },
 
     texts: {
@@ -167,15 +166,4 @@ function drawBars(output) {
   $('bars').innerHTML = DIGITS.map((digit, i) => `<div class="${i === winner ? 'winner' : ''}">
       <span>${digit}</span><i style="--value: ${output ? output[i] : 0}"></i><span>${output ? percent(output[i]) : '–'}</span>
     </div>`).join('');
-}
-
-function drawReason(gradient) {
-  const { ctx, width, height } = prepareCanvas($('reason'));
-  if (!gradient) return;
-  const cell = width / SIDE;
-  const largest = Math.max(1e-9, ...gradient.map(Math.abs));
-  gradient.forEach((value, i) => {
-    ctx.fillStyle = `rgb(${signedColor(value / largest).join(' ')})`;
-    ctx.fillRect((i % SIDE) * cell, Math.floor(i / SIDE) * (height / SIDE), cell + 0.5, height / SIDE + 0.5);
-  });
 }

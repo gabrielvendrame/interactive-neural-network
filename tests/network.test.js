@@ -9,6 +9,7 @@ import { Sampler } from '../core/sampler.js';
 import { loadMnist, PIXELS, SIDE } from '../exercises/cifre/mnist.js';
 import { normalizeDrawing } from '../exercises/cifre/normalize.js';
 import { encode, images, inputNames, pixelAt } from '../exercises/immagine/images.js';
+import { createShapes, kinds, PIXELS as SHAPE_PIXELS, randomVertices, rasterize, shrink, vertexErrors } from '../exercises/linee/shapes.js';
 import { createDataset } from '../exercises/punti-2d/datasets.js';
 
 const EPSILON = 1e-5;
@@ -199,4 +200,46 @@ test('riconosce le cifre mai viste', { skip: !mnist && 'manca il dataset: npm ru
     return output.indexOf(Math.max(...output)) === label;
   });
   assert.ok(correct.length / mnist.test.length > 0.88);
+});
+
+test('i vertici partono sempre dallo stesso angolo e girano in senso orario', () => {
+  const random = createRandom(8);
+  for (const kind of Object.values(kinds)) {
+    for (let n = 0; n < 300; n++) {
+      const vertices = randomVertices(kind, random);
+      const scores = vertices.map(kind.firstBy);
+      assert.equal(Math.min(...scores), scores[0]);
+      const area = vertices.reduce((sum, [x, y], i) => {
+        const [nx, ny] = vertices[(i + 1) % vertices.length];
+        return sum + x * ny - nx * y;
+      }, 0);
+      assert.ok(area > 0);
+    }
+  }
+});
+
+test('rasterize disegna il contorno e lascia vuoto l’interno', () => {
+  const bytes = rasterize([[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]);
+  const at = (x, y) => bytes[Math.floor(y * SIDE) * SIDE + Math.floor(x * SIDE)];
+  assert.ok(at(0.2, 0.5) > 200 && at(0.5, 0.2) > 200);
+  assert.equal(at(0.5, 0.5), 0);
+  assert.equal(at(0.02, 0.02), 0);
+});
+
+test('shrink conserva posizione e quantità di inchiostro', () => {
+  const ink = new Float32Array(280 * 280);
+  for (let y = 50; y < 60; y++) for (let x = 100; x < 110; x++) ink[y * 280 + x] = 1;
+  const small = shrink(ink, 280);
+  assert.ok(Math.abs(small[5 * SIDE + 10] - 1) < 1e-6);
+  assert.ok(Math.abs(small.reduce((a, b) => a + b) - 1) < 1e-6);
+});
+
+test('trova i vertici di triangoli mai visti', () => {
+  const random = createRandom(3);
+  const shapes = createShapes(3300, kinds.triangoli, { missing: 0, random });
+  const network = new Network({ sizes: [SHAPE_PIXELS, 32, 6], activation: 'relu', loss: 'mse', random });
+  const sampler = new Sampler(shapes.slice(300), random);
+  for (let s = 0; s < 700; s++) network.trainBatch(sampler.next(32), 1);
+  const errors = shapes.slice(0, 300).flatMap(({ x, y }) => vertexErrors(network.forward(x), y));
+  assert.ok(errors.reduce((a, b) => a + b) / errors.length < 3.5);
 });

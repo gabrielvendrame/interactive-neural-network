@@ -1,25 +1,15 @@
+import { ByteImage } from '../../core/byte-image.js';
+
 export const SIDE = 28;
 export const PIXELS = SIDE * SIDE;
 
 const one = (label) => Array.from({ length: 10 }, (_, digit) => (digit === label ? 1 : 0));
 const TARGETS = Array.from({ length: 10 }, (_, label) => one(label));
 
-// Tiene i pixel come byte e li converte in [0, 1] solo quando servono.
-class Digit {
+class Digit extends ByteImage {
   constructor(bytes, label) {
-    this.bytes = bytes;
+    super(bytes, TARGETS[label]);
     this.label = label;
-    this.y = TARGETS[label];
-  }
-
-  get x() {
-    const pixels = new Float32Array(PIXELS);
-    for (let i = 0; i < PIXELS; i++) pixels[i] = this.bytes[i] / 255;
-    return pixels;
-  }
-
-  get at() {
-    return this;
   }
 }
 

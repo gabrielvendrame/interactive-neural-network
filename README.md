@@ -35,7 +35,7 @@ npm run data
 In both modes you can:
 
 - click a neuron to see its full calculation and what it responds to;
-- choose what the network evaluates: click a point or a pixel, or draw a digit;
+- choose what the network evaluates: click a point or a pixel, or draw a digit or a shape;
 - change layers, neurons, activation function, learning rate and batch size.
 
 ## Exercises
@@ -45,10 +45,12 @@ In both modes you can:
 | 2D points | Separate two classes: clouds, circles, XOR, spirals | Ready |
 | Redraw an image | Predict a pixel's colour from its coordinates | Ready |
 | Handwritten digits | Recognise a digit you draw | Ready |
-| Lines on shapes | Find the corners of a shape and trace its sides | Planned |
+| Lines on shapes | Find the corners of a shape and trace its sides | Ready |
 | Convolutional network | Learn filters that detect edges | Planned |
 
 ![A digit drawn by hand and recognised by the network](docs/digits.png)
+
+![A hand-drawn triangle with the sides traced by the network](docs/lines.png)
 
 ![A smiley face redrawn by the network from pixel coordinates](docs/image.png)
 
@@ -60,7 +62,8 @@ You can also load your own image in the second exercise. It is cropped and resiz
 - **Spirals with 4 and 3 neurons, then with 8 and 8.** The first network is too small, however long you wait. For the second, use a learning rate of 0.03.
 - **The checkerboard** (*Scacchi*) **with 0 waves, then with 2.** With `x` and `y` alone the default network gets stuck. Adding sines and cosines of the coordinates lets it see fine detail.
 - **Digits with only 500 images.** The network memorises them all and scores 100% on those, but only about 83% on new ones. This is overfitting.
-- **Find a mistake** (*Trova un errore*) in the digits exercise shows a test image the network gets wrong.
+- **Shapes with half the pixels erased** (*Pixel cancellati*). The network still places the corners, about 2 pixels off on average.
+- **Find a mistake** (*Trova un errore*), in the digits and shapes exercises, shows a test image the network gets wrong.
 
 ## Tests
 
