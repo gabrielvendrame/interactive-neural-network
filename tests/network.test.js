@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { traceSample } from '../core/microscope.js';
 import { Network } from '../core/network.js';
 import { createRandom, gaussian } from '../core/random.js';
 import { Sampler } from '../core/sampler.js';
+import { loadMnist, PIXELS, SIDE } from '../exercises/cifre/mnist.js';
+import { normalizeDrawing } from '../exercises/cifre/normalize.js';
 import { encode, images, inputNames, pixelAt } from '../exercises/immagine/images.js';
 import { createDataset } from '../exercises/punti-2d/datasets.js';
 
@@ -37,7 +41,15 @@ function largestGradientError(network, x, y) {
   return worst;
 }
 
-for (const loss of ['bce', 'mse']) {
+function randomTarget(loss, size, random) {
+  const right = Math.floor(random() * size);
+  return Array.from({ length: size }, (_, j) => {
+    if (loss === 'ce') return j === right ? 1 : 0;
+    return loss === 'bce' ? Math.round(random()) : random();
+  });
+}
+
+for (const loss of ['bce', 'mse', 'ce']) {
   for (const activation of ['tanh', 'relu', 'sigmoid']) {
     for (const sizes of [[2, 1], [2, 4, 1], [3, 5, 4, 2]]) {
       test(`gradienti corretti: ${loss} ${activation} ${sizes.join('-')}`, () => {
@@ -45,7 +57,7 @@ for (const loss of ['bce', 'mse']) {
         for (let round = 0; round < 10; round++) {
           const network = new Network({ sizes, activation, loss, random });
           const x = Array.from({ length: sizes[0] }, () => gaussian(random));
-          const y = Array.from({ length: sizes.at(-1) }, () => (loss === 'bce' ? Math.round(random()) : random()));
+          const y = randomTarget(loss, sizes.at(-1), random);
           const error = largestGradientError(network, x, y);
           assert.ok(error < 1e-7, `errore massimo ${error}`);
         }
@@ -132,4 +144,59 @@ test('ridisegna il cuore dalle sole coordinate', () => {
 test('le onde negli ingressi rendono possibili gli scacchi', () => {
   assert.ok(imageError('scacchi', 0) > 0.25);
   assert.ok(imageError('scacchi', 2) < 0.08);
+});
+
+test('softmax: le uscite sono probabilità, anche con pesi enormi', () => {
+  const network = new Network({ sizes: [2, 3], loss: 'ce', random: createRandom(1) });
+  network.layers[0].W.forEach((w, k, W) => { W[k] = w * 1e4; });
+  const output = network.forward([1, -1]);
+  assert.ok(Math.abs(output.reduce((a, b) => a + b) - 1) < 1e-12);
+  assert.ok(Number.isFinite(network.loss([0, 1, 0])));
+});
+
+test('inputGradient coincide con la pendenza numerica', () => {
+  const random = createRandom(4);
+  const network = new Network({ sizes: [3, 5, 4, 2], loss: 'ce', random });
+  const x = [0.2, -0.4, 0.7];
+  for (const node of [{ layer: 0, index: 2 }, { layer: 1, index: 3 }, { layer: 2, index: 1 }]) {
+    network.forward(x);
+    const gradient = network.inputGradient(node);
+    x.forEach((value, i) => {
+      const zAt = (v) => {
+        network.forward(x.with(i, v));
+        return network.layers[node.layer].z[node.index];
+      };
+      const slope = (zAt(value + EPSILON) - zAt(value - EPSILON)) / (2 * EPSILON);
+      assert.ok(Math.abs(slope - gradient[i]) < 1e-7);
+    });
+  }
+});
+
+test('normalizeDrawing centra e ridimensiona come MNIST', () => {
+  const size = 280;
+  const ink = new Float32Array(size * size);
+  for (let y = 10; y < 90; y++) for (let x = 200; x < 220; x++) ink[y * size + x] = 1; // barra in alto a destra
+  const image = normalizeDrawing(ink, size);
+  const filled = [...image.keys()].filter((i) => image[i] > 0.5);
+  const rows = filled.map((i) => Math.floor(i / SIDE));
+  const cols = filled.map((i) => i % SIDE);
+  assert.deepEqual([Math.min(...rows), Math.max(...rows)], [4, 23]);
+  assert.equal(Math.min(...cols) + Math.max(...cols), SIDE - 1);
+  assert.equal(normalizeDrawing(new Float32Array(size * size), size), null);
+});
+
+const mnist = await loadMnist(async (name) =>
+  new Uint8Array(gunzipSync(await readFile(new URL(`../data/mnist/${name}`, import.meta.url))))).catch(() => null);
+
+test('riconosce le cifre mai viste', { skip: !mnist && 'manca il dataset: npm run data' }, () => {
+  assert.deepEqual([mnist.train.length, mnist.test.length], [60000, 10000]);
+  const random = createRandom(3);
+  const network = new Network({ sizes: [PIXELS, 32, 10], activation: 'relu', loss: 'ce', random });
+  const sampler = new Sampler(mnist.train, random);
+  for (let s = 0; s < 600; s++) network.trainBatch(sampler.next(32), 0.1);
+  const correct = mnist.test.filter(({ x, label }) => {
+    const output = network.forward(x);
+    return output.indexOf(Math.max(...output)) === label;
+  });
+  assert.ok(correct.length / mnist.test.length > 0.88);
 });

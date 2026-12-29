@@ -10,6 +10,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
+  '.gz': 'application/gzip',
 };
 
 // Server di sviluppo: solo in locale, solo i tipi elencati, niente file nascosti.

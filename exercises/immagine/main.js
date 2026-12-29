@@ -75,7 +75,11 @@ runLab({
       const at = pixelAt(i % SIZE, Math.floor(i / SIZE), SIZE);
       return { at, x: encode(at, config.waves), y: uploaded?.[i] ?? images[config.image].color(...at) };
     });
-    return { samples: pixels, names: { inputs: inputNames(config.waves), outputs: ['R', 'G', 'B'] } };
+    return {
+      samples: pixels,
+      names: { inputs: inputNames(config.waves), outputs: ['R', 'G', 'B'] },
+      probe: [0.5, 0.5],
+    };
   },
 
   encode: (at) => encode(at, config.waves),

@@ -1,4 +1,4 @@
-import { activations } from '../core/activations.js';
+import { activationLabel, activations } from '../core/activations.js';
 import { traceSample } from '../core/microscope.js';
 import { Network } from '../core/network.js';
 import { createRandom, randomSeed } from '../core/random.js';
@@ -38,8 +38,9 @@ export function runLab(exercise) {
   let steps;
   let hasGradients;
   let selected; // { layer, index }
-  let probe = [0.5, 0.5];
+  let probe; // ingresso scelto dall'utente, nel formato dell'esercizio
   let latest; // ultima misura
+  let measuredAt = 0;
 
   let tracer = null;
   let trace = null; // fase corrente del microscopio
@@ -62,7 +63,9 @@ export function runLab(exercise) {
   // --- Costruzione ---
 
   function reload() {
-    ({ samples, names } = exercise.load());
+    const loaded = exercise.load();
+    ({ samples, names } = loaded);
+    probe ??= loaded.probe;
     rebuild();
   }
 
@@ -90,9 +93,9 @@ export function runLab(exercise) {
     dirty = true;
   }
 
-  // Scegliere un punto interrompe l'esempio in esame.
-  function pick(at) {
-    probe = at;
+  // Scegliere un ingresso interrompe l'esempio in esame.
+  function pick(input) {
+    probe = input;
     if (trace) playing = false;
     leaveTrace();
     renderControls();
@@ -125,6 +128,7 @@ export function runLab(exercise) {
 
   function record() {
     latest = exercise.measure(viewer);
+    measuredAt = performance.now();
     lossChart.add({ step: steps, ...latest.point });
     dirty = true;
   }
@@ -140,7 +144,10 @@ export function runLab(exercise) {
       owedSteps--;
       if (performance.now() > deadline) owedSteps = 0; // rinuncia all'arretrato
     }
-    if (steps !== before) record();
+    if (steps === before) return;
+    // Con molti dati la misura è lenta: si fa solo ogni tanto.
+    if (performance.now() - measuredAt >= (exercise.measureEvery ?? 0)) record();
+    dirty = true;
   }
 
   // --- Disegno ---
@@ -167,7 +174,14 @@ export function runLab(exercise) {
     const animating = progress < 1;
 
     if (dirty) {
-      exercise.draw({ viewer, selected, marker: sample?.at ?? probe, name: nodeName(network, selected, names) });
+      exercise.draw({
+        viewer,
+        selected,
+        trace,
+        network: shown(),
+        marker: sample?.at ?? probe,
+        name: nodeName(network, selected, names),
+      });
       lossChart.draw();
       viewer.forward(exercise.encode(probe)); // per ultimo: il grafo mostra questo punto
     }
@@ -217,7 +231,7 @@ export function runLab(exercise) {
       case 'input':
         return ['1. Entra un esempio', exercise.texts.input(sample)];
       case 'forward':
-        return [`2. Avanti: ${name}`, `Ogni neurone somma ingressi × pesi, aggiunge il suo bias e applica ${activations[network.layers[trace.layer].activation].label}.`];
+        return [`2. Avanti: ${name}`, `Ogni neurone somma ingressi × pesi, aggiunge il suo bias e applica ${activationLabel(network.layers[trace.layer].activation)}.`];
       case 'loss':
         return ['3. Quanto ha sbagliato', `${exercise.texts.loss(output, sample)} La loss vale ${format(trace.loss, 3)}.`];
       case 'backward':
@@ -269,6 +283,7 @@ export function runLab(exercise) {
   on('play', 'click', () => {
     playing = !playing;
     owedSteps = 0;
+    if (!playing && mode === 'train') record();
   });
   on('step', 'click', () => {
     playing = false;
@@ -312,6 +327,7 @@ export function runLab(exercise) {
   $('activation').innerHTML = options(Object.entries(activations).map(([key, a]) => [key, a.label]), config.activation);
   $('learning-rate').innerHTML = options(LEARNING_RATES.map((rate) => [rate, italian(rate)]), config.learningRate);
   $('batch').value = config.batchSize;
+  if (exercise.graphHeight) $('graph').style.height = `${exercise.graphHeight}px`;
 
   watchTheme(() => { dirty = true; });
   const observer = new ResizeObserver(() => { dirty = true; });

@@ -16,3 +16,13 @@ export const activations = {
     derivative: (z, a) => a * (1 - a),
   },
 };
+
+// Trasforma i valori z in probabilità. Sottrarre il massimo evita numeri enormi.
+export function softmax(z, a) {
+  const max = Math.max(...z);
+  let sum = 0;
+  for (let j = 0; j < z.length; j++) sum += a[j] = Math.exp(z[j] - max);
+  for (let j = 0; j < z.length; j++) a[j] /= sum;
+}
+
+export const activationLabel = (name) => activations[name]?.label ?? name;

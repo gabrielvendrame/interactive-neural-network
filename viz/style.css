@@ -159,6 +159,18 @@ thead th { color: var(--muted); font-weight: 400; font-size: 12px; }
   background: var(--surface); font-size: 12px; white-space: nowrap; pointer-events: none;
 }
 
+/* Cifre */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.actions button { flex: 1 0 auto; padding: 0 8px; }
+#pad { border: 1px solid var(--axis); touch-action: none; }
+.bars { display: grid; gap: 3px; margin: 14px 0 18px; font-variant-numeric: tabular-nums; }
+.bars div { display: grid; grid-template-columns: 14px 1fr 40px; align-items: center; gap: 8px; color: var(--muted); }
+.bars i { height: 12px; border-radius: 0 4px 4px 0; background: linear-gradient(var(--positive) 0 0) no-repeat 0 / calc(var(--value) * 100%); box-shadow: -1px 0 var(--axis); }
+.bars span:last-child { text-align: right; }
+.bars .winner { color: var(--ink); font-weight: 600; }
+.plane canvas.reason { width: 60%; image-rendering: pixelated; cursor: default; }
+.plane .reason + .hint { margin-top: 8px; }
+
 /* Menu iniziale */
 .menu { max-width: 680px; margin: 0 auto; padding: 56px 20px; }
 .menu h1 { font-size: 28px; }

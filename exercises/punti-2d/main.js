@@ -54,7 +54,7 @@ runLab({
 
   load() {
     data = createDataset(config.dataset, { noise: config.noise, random: createRandom(config.seed) });
-    return { samples: data.train, names: { inputs: ['x', 'y'], outputs: [''] } };
+    return { samples: data.train, names: { inputs: ['x', 'y'], outputs: [''] }, probe: [0.5, 0.5] };
   },
 
   encode: (at) => at,

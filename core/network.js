@@ -1,17 +1,25 @@
-import { activations } from './activations.js';
+import { activations, softmax } from './activations.js';
 import { gaussian } from './random.js';
 
-// Le due loss disponibili, con ∂loss/∂z dell'uscita (sempre sigmoide).
+// Le loss disponibili, con l'attivazione d'uscita e ∂loss/∂z.
 const losses = {
-  // Cross-entropy, per le classi. Usa z per non calcolare mai log(0).
+  // Sì o no. Usa z per non calcolare mai log(0).
   bce: {
+    output: 'sigmoid',
     value: (z, a, y) => Math.max(z, 0) - z * y + Math.log1p(Math.exp(-Math.abs(z))),
     delta: (a, y) => a - y,
   },
-  // Errore quadratico, per valori continui come i colori.
+  // Valori continui, come i colori.
   mse: {
+    output: 'sigmoid',
     value: (z, a, y) => 0.5 * (a - y) ** 2,
     delta: (a, y) => (a - y) * a * (1 - a),
+  },
+  // Una classe fra tante: le uscite sono probabilità che sommano a 1.
+  ce: {
+    output: 'softmax',
+    value: (z, a, y) => (y > 0 ? -y * Math.log(Math.max(a, 1e-300)) : 0),
+    delta: (a, y) => a - y,
   },
 };
 
@@ -29,7 +37,7 @@ export class Network {
       const nIn = sizes[l - 1];
       const nOut = sizes[l];
       const isOutput = l === sizes.length - 1;
-      const name = isOutput ? 'sigmoid' : activation;
+      const name = isOutput ? losses[loss].output : activation;
       const layer = createLayer(nIn, nOut, name, {
         W: new Float64Array(nIn * nOut),
         b: new Float64Array(nOut),
@@ -77,8 +85,9 @@ export class Network {
       let sum = b[j];
       for (let i = 0; i < nIn; i++) sum += W[j * nIn + i] * input[i];
       z[j] = sum;
-      a[j] = fn.f(sum);
+      if (fn) a[j] = fn.f(sum);
     }
+    if (!fn) softmax(z, a); // unica attivazione che guarda tutto lo strato
   }
 
   forward(x) {
@@ -125,6 +134,22 @@ export class Network {
 
   backward(target) {
     for (let l = this.layers.length - 1; l >= 0; l--) this.backwardLayer(l, target);
+  }
+
+  // ∂z/∂ingressi di un neurone: quali ingressi lo spingono su o giù.
+  inputGradient({ layer, index }) {
+    const { nIn, W } = this.layers[layer];
+    let gradient = W.slice(index * nIn, (index + 1) * nIn);
+    for (let l = layer - 1; l >= 0; l--) {
+      const below = this.layers[l];
+      const next = new Float64Array(below.nIn);
+      for (let j = 0; j < below.nOut; j++) {
+        const slope = gradient[j] * below.fn.derivative(below.z[j], below.a[j]);
+        for (let i = 0; i < below.nIn; i++) next[i] += slope * below.W[j * below.nIn + i];
+      }
+      gradient = next;
+    }
+    return gradient;
   }
 
   // --- Aggiornamento ------------------------------------------------------
