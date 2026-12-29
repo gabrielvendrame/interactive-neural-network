@@ -4,9 +4,11 @@ const FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
 const PAD = { left: 34, right: 10, top: 8, bottom: 20 };
 const MAX_POINTS = 800;
 
-// Curva della loss nel tempo. series: { chiave: etichetta }, con chiavi train e test.
+// Curva della loss, o di un altro punteggio, nel tempo. series: { chiave: etichetta }, con chiavi train e test.
 export class LossChart {
-  constructor(canvas, tooltip, series) {
+  constructor(canvas, tooltip, series, { step = 'passo', digits = 4 } = {}) {
+    this.stepName = step;
+    this.digits = digits;
     this.canvas = canvas;
     this.tooltip = tooltip;
     this.series = series;
@@ -61,7 +63,7 @@ export class LossChart {
       ctx.fillText(format(v, digits), PAD.left - 6, Y(v));
     }
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`passo ${format(maxStep, 0)}`, width - PAD.right, height - 4);
+    ctx.fillText(`${this.stepName} ${format(maxStep, 0)}`, width - PAD.right, height - 4);
     ctx.textAlign = 'left';
     ctx.fillText('0', PAD.left, height - 4);
 
@@ -96,8 +98,8 @@ export class LossChart {
   showTooltip(point, x, width) {
     this.tooltip.hidden = false;
     const rows = Object.entries(this.series).map(([key, label]) =>
-      `<br><i class="key ${key}"></i>${label} <b>${format(point[key], 4)}</b>`);
-    this.tooltip.innerHTML = `Passo ${format(point.step, 0)}${rows.join('')}`;
+      `<br><i class="key ${key}"></i>${label} <b>${format(point[key], this.digits)}</b>`);
+    this.tooltip.innerHTML = `${this.stepName[0].toUpperCase()}${this.stepName.slice(1)} ${format(point.step, 0)}${rows.join('')}`;
     const w = this.tooltip.offsetWidth;
     this.tooltip.style.left = `${x + w + 12 > width ? x - w - 8 : x + 8}px`;
   }

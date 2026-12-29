@@ -59,6 +59,16 @@ export class Network {
     return viewer;
   }
 
+  // Copia indipendente, con pesi propri.
+  clone() {
+    const copy = this.createViewer();
+    for (const layer of copy.layers) {
+      layer.W = layer.W.slice();
+      layer.b = layer.b.slice();
+    }
+    return copy;
+  }
+
   get weightCount() {
     return this.layers.reduce((sum, { W, b }) => sum + W.length + b.length, 0);
   }

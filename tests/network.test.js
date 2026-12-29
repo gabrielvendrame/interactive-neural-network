@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { nextGeneration } from '../core/evolution.js';
 import { Pool } from '../core/layers.js';
 import { traceSample } from '../core/microscope.js';
 import { Network } from '../core/network.js';
@@ -9,6 +10,9 @@ import { createRandom, gaussian } from '../core/random.js';
 import { Sampler } from '../core/sampler.js';
 import { loadMnist, PIXELS, SIDE } from '../exercises/cifre/mnist.js';
 import { normalizeDrawing } from '../exercises/cifre/normalize.js';
+import { INPUTS, Race } from '../exercises/circuito/race.js';
+import { trackFromSketch } from '../exercises/circuito/sketch.js';
+import { createTrack, HALF, tracks } from '../exercises/circuito/track.js';
 import { encode, images, inputNames, pixelAt } from '../exercises/immagine/images.js';
 import { createShapes, kinds, PIXELS as SHAPE_PIXELS, randomVertices, rasterize, shrink, vertexErrors } from '../exercises/linee/shapes.js';
 import { createDataset } from '../exercises/punti-2d/datasets.js';
@@ -304,4 +308,95 @@ test('i filtri imparano a riconoscere le cifre', { skip: !mnist && 'manca il dat
     return output.indexOf(Math.max(...output)) === label;
   });
   assert.ok(correct.length / 500 > 0.8);
+});
+
+const createBrain = (random) => new Network({ sizes: [INPUTS.length, 6, 2], activation: 'tanh', loss: 'bce', random });
+
+function runRace(track, brains) {
+  const race = new Race(track, brains);
+  while (!race.finished) race.step();
+  return race;
+}
+
+test('nextGeneration conserva le migliori e muta solo le copie', () => {
+  const random = createRandom(1);
+  const ranked = Array.from({ length: 10 }, () => createBrain(random));
+  const weights = ranked.map((n) => n.layers.map((l) => [...l.W, ...l.b]));
+  const next = nextGeneration(ranked, { survivors: 3, mutation: 0.2, size: 12, random });
+  assert.equal(next.length, 12);
+  next.slice(0, 3).forEach(({ network, parent }, i) => assert.ok(network === ranked[i] && parent === null));
+  for (const { network, parent } of next.slice(3)) {
+    assert.ok(ranked.indexOf(parent) < 3);
+    assert.notDeepEqual([...network.layers[0].W], [...parent.layers[0].W]);
+  }
+  assert.deepEqual(ranked.map((n) => n.layers.map((l) => [...l.W, ...l.b])), weights);
+});
+
+test('i tratti dei circuiti non si toccano fra loro', () => {
+  for (const { points } of Object.values(tracks)) {
+    const { center, length } = createTrack(points);
+    center.forEach(([ax, ay], i) => center.forEach(([bx, by], j) => {
+      const apart = (Math.min(Math.abs(i - j), center.length - Math.abs(i - j)) * length) / center.length;
+      if (apart > 250) assert.ok(Math.hypot(ax - bx, ay - by) > 2 * HALF + 20);
+    }));
+  }
+});
+
+test('la strada percorsa cresce lungo il circuito e si azzera al traguardo', () => {
+  const track = createTrack(tracks.misto.points);
+  const positions = track.center.map(([x, y]) => track.position(x, y));
+  const last = positions.length - 1;
+  for (let i = 10; i < last; i += 10) assert.ok(positions[i] > positions[i - 10]);
+  assert.ok(positions[0] < 20 && positions[last] > track.length - 30);
+});
+
+test('la stessa rete ottiene sempre lo stesso punteggio', () => {
+  const track = createTrack(tracks.ovale.points);
+  const brain = { network: createBrain(createRandom(5)), parent: null };
+  assert.equal(runRace(track, [brain]).cars[0].distance, runRace(track, [brain]).cars[0].distance);
+});
+
+test('l’evoluzione impara a completare un giro senza mai peggiorare', () => {
+  const random = createRandom(2);
+  const track = createTrack(tracks.ovale.points);
+  let brains = Array.from({ length: 30 }, () => ({ network: createBrain(random), parent: null }));
+  let best = 0;
+  for (let g = 0; g < 10; g++) {
+    const { ranking } = runRace(track, brains);
+    assert.ok(ranking[0].distance >= best);
+    best = ranking[0].distance;
+    brains = nextGeneration(ranking.map((car) => car.network), { survivors: 4, mutation: 0.3, random });
+  }
+  assert.ok(best > track.length);
+});
+
+// Tratto a mano libera attorno a (500, 310), con un po' di tremolio.
+function handDrawn({ turns = 1, radius = () => 1, random = createRandom(9) } = {}) {
+  return Array.from({ length: 200 }, (_, i) => {
+    const angle = (2 * Math.PI * turns * i) / 199;
+    const r = radius(angle);
+    return [500 + 380 * r * Math.cos(angle) + 6 * random(), 310 + 220 * r * Math.sin(angle) + 6 * random()];
+  });
+}
+
+test('un disegno diventa un circuito percorribile, anche se supera la partenza', () => {
+  const expected = trackFromSketch(handDrawn()).track.length;
+  for (const turns of [0.93, 1.08]) {
+    const { track, error } = trackFromSketch(handDrawn({ turns }));
+    assert.equal(error, undefined);
+    assert.ok(Math.abs(track.length - expected) < 0.05 * expected);
+    assert.ok(track.center.every(([x, y]) => track.room(x, y) > HALF - 8));
+    const positions = track.center.map(([x, y]) => track.position(x, y));
+    for (let i = 5; i < positions.length - 1; i += 5) assert.ok(positions[i] > positions[i - 5]);
+  }
+});
+
+test('i disegni non validi sono rifiutati con un motivo', () => {
+  assert.match(trackFromSketch([[10, 10]]).error, /trascina/);
+  assert.match(trackFromSketch(handDrawn({ radius: () => 0.2 })).error, /corta/);
+  const eight = Array.from({ length: 200 }, (_, i) => {
+    const t = (2 * Math.PI * i) / 200;
+    return [500 + 380 * Math.sin(t), 310 + 220 * Math.sin(2 * t)];
+  });
+  assert.match(trackFromSketch(eight).error, /incrocia/);
 });
