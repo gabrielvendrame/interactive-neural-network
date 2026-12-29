@@ -169,6 +169,8 @@ thead th { color: var(--muted); font-weight: 400; font-size: 12px; }
 .bars span:last-child { text-align: right; }
 .bars .winner { color: var(--ink); font-weight: 600; }
 .plane canvas.reason { width: 60%; image-rendering: pixelated; cursor: default; }
+#filters { cursor: default; }
+#filters + .hint { margin: 10px 0 18px; }
 .plane h2.next { margin-top: 18px; }
 #gallery { margin: 10px 0 18px; cursor: pointer; }
 .plane .reason + .hint { margin-top: 8px; }

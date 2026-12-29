@@ -4,13 +4,13 @@ import { Network } from '../core/network.js';
 import { createRandom, randomSeed } from '../core/random.js';
 import { Sampler } from '../core/sampler.js';
 import { format, layerName, nodeName, watchTheme } from './canvas.js';
+import { ConvGraph } from './conv-graph.js';
 import { layout, options } from './layout.js';
 import { LossChart } from './loss-chart.js';
 import { NetworkGraph } from './network-graph.js';
 import { renderNodeDetail } from './node-detail.js';
 
 const LEARNING_RATES = [0.003, 0.01, 0.03, 0.1, 0.3, 1, 3];
-const MAX_LAYERS = 4;
 const FRAME_BUDGET = 10; // ms di calcolo per fotogramma
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +52,10 @@ export function runLab(exercise) {
   let textTime = 0;
 
   const lossChart = new LossChart($('loss'), $('loss-tooltip'), exercise.series);
-  const graph = new NetworkGraph($('graph'), {
+  const Graph = exercise.convolutional ? ConvGraph : NetworkGraph;
+  const maxLayers = exercise.limits.layers ?? 4;
+  const blocks = exercise.convolutional ? { layer: 'Filtri', one: 'un filtro' } : { layer: 'Nascosto', one: 'un neurone' };
+  const graph = new Graph($('graph'), {
     onSelect(node) {
       selected = node;
       dirty = true;
@@ -72,7 +75,8 @@ export function runLab(exercise) {
   function rebuild() {
     const random = createRandom(weightSeed);
     network = new Network({
-      sizes: [names.inputs.length, ...config.hidden, names.outputs.length],
+      sizes: [names.inputs.length, ...(exercise.convolutional ? [] : config.hidden), names.outputs.length],
+      filters: exercise.convolutional ? config.hidden : [],
       activation: config.activation,
       loss: exercise.loss,
       random,
@@ -231,13 +235,13 @@ export function runLab(exercise) {
       case 'input':
         return ['1. Entra un esempio', exercise.texts.input(sample)];
       case 'forward':
-        return [`2. Avanti: ${name}`, `Ogni neurone somma ingressi × pesi, aggiunge il suo bias e applica ${activationLabel(network.layers[trace.layer].activation)}.`];
+        return [`2. Avanti: ${name}`, exercise.texts.forward?.(network.layers[trace.layer]) ?? `Ogni neurone somma ingressi × pesi, aggiunge il suo bias e applica ${activationLabel(network.layers[trace.layer].activation)}.`];
       case 'loss':
         return ['3. Quanto ha sbagliato', `${exercise.texts.loss(output, sample)} La loss vale ${format(trace.loss, 3)}.`];
       case 'backward':
         return [`4. Indietro: ${name}`, trace.layer === network.layers.length - 1
           ? exercise.texts.outputError(output, sample)
-          : 'Ogni neurone riceve la sua parte di errore attraverso i pesi dello strato successivo. Anello più spesso = più responsabilità.'];
+          : exercise.texts.backward?.(network.layers[trace.layer]) ?? 'Ogni neurone riceve la sua parte di errore attraverso i pesi dello strato successivo. Anello più spesso = più responsabilità.'];
       default:
         return ['5. Aggiorna i pesi', `Ogni peso si sposta di −learning rate (${italian(config.learningRate)}) × gradiente. Nella tabella vedi vecchio → nuovo.`];
     }
@@ -259,12 +263,12 @@ export function runLab(exercise) {
     $('batch-value').textContent = micro ? '1 (microscopio)' : config.batchSize;
 
     $('hidden-layers').innerHTML = config.hidden.map((count, i) => `<div class="layer-row">
-        <span>Nascosto ${i + 1}</span>
-        <button data-layer="${i}" data-change="-1" aria-label="Togli un neurone dallo strato ${i + 1}" ${count === 1 ? 'disabled' : ''}>−</button>
+        <span>${blocks.layer} ${i + 1}</span>
+        <button data-layer="${i}" data-change="-1" aria-label="Togli ${blocks.one} dallo strato ${i + 1}" ${count === 1 ? 'disabled' : ''}>−</button>
         <span>${count}</span>
-        <button data-layer="${i}" data-change="1" aria-label="Aggiungi un neurone allo strato ${i + 1}" ${count === exercise.limits.neurons ? 'disabled' : ''}>+</button>
+        <button data-layer="${i}" data-change="1" aria-label="Aggiungi ${blocks.one} allo strato ${i + 1}" ${count === exercise.limits.neurons ? 'disabled' : ''}>+</button>
       </div>`).join('') || `<span class="muted">${exercise.texts.noHidden}</span>`;
-    $('add-layer').disabled = config.hidden.length === MAX_LAYERS;
+    $('add-layer').disabled = config.hidden.length === maxLayers;
     $('remove-layer').disabled = config.hidden.length === 0;
   }
 

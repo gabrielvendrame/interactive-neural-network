@@ -81,12 +81,20 @@ export function activationKind(network, layer) {
 
 export function layerName(network, layer) {
   if (layer < 0) return 'Ingressi';
-  return layer === network.layers.length - 1 ? 'Uscita' : `Nascosto ${layer + 1}`;
+  if (layer === network.layers.length - 1) return 'Uscita';
+  const { kind } = network.layers[layer];
+  const position = network.layers.slice(0, layer + 1).filter((l) => l.kind === kind).length;
+  return `${{ dense: 'Nascosto', conv: 'Filtri', pool: 'Riduzione' }[kind]} ${position}`;
 }
 
 // names: { inputs, outputs }, i nomi scelti dall'esercizio.
 export function nodeName(network, { layer, index }, names) {
   if (layer < 0) return names.inputs[index];
+  const { kind } = network.layers[layer];
+  if (kind !== 'dense') {
+    const { map, x, y } = network.layers[layer].locate(index);
+    return `${layerName(network, layer)} · mappa ${map + 1} (riga ${y + 1}, col. ${x + 1})`;
+  }
   if (layer < network.layers.length - 1) return `${layerName(network, layer)} · ${index + 1}`;
   return `Uscita ${names.outputs[index]}`.trim();
 }

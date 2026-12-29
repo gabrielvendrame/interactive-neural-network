@@ -18,7 +18,8 @@ export function renderNodeDetail(element, { network, gradients, selected, trace,
     return;
   }
 
-  const { nIn, W, b, z, a, delta, activation } = network.layers[layer];
+  const current = network.layers[layer];
+  const { kind, W, b, z, a, delta, activation } = current;
   const { gradW, gradB } = gradients.layers[layer];
   const input = network.inputOf(layer);
   const hasInput = !trace || trace.forwardTo >= layer - 1;
@@ -29,29 +30,41 @@ export function renderNodeDetail(element, { network, gradients, selected, trace,
 
   const weight = (now, old) => (old === undefined ? format(now, 3) : `${format(old, 3)} → <b>${format(now, 3)}</b>`);
   const gradient = (g) => (hasGradient ? format(g * scale, 4) : '–');
-  const first = index * nIn;
-  const product = (i) => input[i] * (before?.W ?? W)[first + i]; // con i pesi usati nel calcolo
+  const product = ({ i, k }) => input[i] * (before?.W ?? W)[k]; // con i pesi usati nel calcolo
+  const links = current.links(index);
 
-  let shown = Array.from({ length: nIn }, (_, i) => i);
-  if (nIn > MAX_ROWS) {
-    const size = (i) => Math.abs(hasInput ? product(i) : W[first + i]);
-    shown = shown.sort((p, q) => size(q) - size(p)).slice(0, SHOWN);
+  if (kind === 'pool') {
+    element.innerHTML = `<h2>${name(layer, index)}</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Da</th><th>Valore</th></tr></thead>
+        <tbody>${links.map(({ i }) => row([name(layer - 1, i), hasInput ? format(input[i], 3) : '–'])).join('')}</tbody>
+      </table></div>
+      <p class="formula">Tiene il più grande: <b>${hasOutput ? format(a[index], 3) : '–'}</b>. Qui non ci sono pesi da imparare.</p>`;
+    return;
   }
 
-  const rows = shown.map((i) => row([
-    name(layer - 1, i),
-    hasInput ? format(input[i], 3) : '–',
-    weight(W[first + i], before?.W[first + i]),
-    hasInput ? format(product(i), 3) : '–',
-    gradient(gradW[first + i]),
+  const tooMany = links.length > MAX_ROWS;
+  let shown = links;
+  if (tooMany) {
+    const size = (link) => Math.abs(hasInput ? product(link) : W[link.k]);
+    shown = [...links].sort((p, q) => size(q) - size(p)).slice(0, SHOWN);
+  }
+
+  const rows = shown.map((link) => row([
+    name(layer - 1, link.i),
+    hasInput ? format(input[link.i], 3) : '–',
+    weight(W[link.k], before?.W[link.k]),
+    hasInput ? format(product(link), 3) : '–',
+    gradient(gradW[link.k]),
   ]));
-  if (nIn > MAX_ROWS) {
+  if (tooMany) {
     let rest = 0;
-    for (let i = 0; i < nIn; i++) rest += product(i);
-    for (const i of shown) rest -= product(i);
-    rows.push(row([`altri ${nIn - SHOWN}, meno influenti`, '', '', hasInput ? format(rest, 3) : '–', '']));
+    for (const link of links) rest += product(link);
+    for (const link of shown) rest -= product(link);
+    rows.push(row([`altri ${links.length - SHOWN}, meno influenti`, '', '', hasInput ? format(rest, 3) : '–', '']));
   }
-  rows.push(row(['bias', '', weight(b[index], before?.b[index]), format((before?.b ?? b)[index], 3), gradient(gradB[index])]));
+  const own = current.biasOf(index);
+  rows.push(row(['bias', '', weight(b[own], before?.b[own]), format((before?.b ?? b)[own], 3), gradient(gradB[own])]));
 
   const label = activationLabel(activation);
   const result = activation === 'softmax' ? 'poi softmax, confrontando tutte le uscite' : `poi ${label}(z)`;
@@ -62,5 +75,6 @@ export function renderNodeDetail(element, { network, gradients, selected, trace,
     </table></div>
     <p class="formula">Somma z = <b>${hasOutput ? format(z[index], 3) : '–'}</b>,
       ${result} = <b>${hasOutput ? format(a[index], 3) : '–'}</b>${
-      trace && hasGradient ? `, errore δ = <b>${format(delta[index], 4)}</b>` : ''}</p>`;
+      trace && hasGradient ? `, errore δ = <b>${format(delta[index], 4)}</b>` : ''}</p>
+    ${kind === 'conv' ? '<p class="formula">Questi pesi sono del filtro: tutti i punti della mappa usano gli stessi, perciò il gradiente somma i contributi di tutta la mappa.</p>' : ''}`;
 }

@@ -32,3 +32,19 @@ export function spread(items, count) {
   const stride = Math.max(1, Math.floor(items.length / count));
   return items.filter((_, i) => i % stride === 0).slice(0, count);
 }
+
+const buffer = document.createElement('canvas');
+
+// Griglia di caselle colorate. colorOf(k) → [r, g, b], oppure null se vuota.
+export function drawCells(ctx, side, { x, y, size }, colorOf) {
+  buffer.width = buffer.height = side;
+  const target = buffer.getContext('2d');
+  const image = target.createImageData(side, side);
+  for (let k = 0; k < side ** 2; k++) {
+    const color = colorOf(k);
+    if (color) image.data.set([...color, 255], 4 * k);
+  }
+  target.putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(buffer, x, y, size, size);
+}

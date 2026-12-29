@@ -24,10 +24,22 @@ export class NetworkGraph {
       const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!move || !this.selected) return;
       e.preventDefault();
-      const column = clamp(this.selected.layer + 1 + move[0], 0, this.columns.length - 1);
-      const index = clamp(this.selected.index + move[1], 0, this.columns[column].length - 1);
-      onSelect({ layer: column - 1, index });
+      onSelect(this.move(this.selected, ...move));
     });
+  }
+
+  move({ layer, index }, dx, dy) {
+    const column = clamp(layer + 1 + dx, 0, this.columns.length - 1);
+    return { layer: column - 1, index: clamp(index + dy, 0, this.columns[column].length - 1) };
+  }
+
+  // La colonna è disegnata come immagine invece che come fila di nodi?
+  isPicture(column) {
+    return Boolean(this.grid) && column === 0;
+  }
+
+  pointOf(column, index) {
+    return this.columns[column][index];
   }
 
   nodeAt(event) {
@@ -91,15 +103,19 @@ export class NetworkGraph {
     this.drawWeightLabels(ctx, network);
     if (this.grid) this.drawGrid(ctx, network);
     this.drawNodes(ctx, network, names, trace, progress);
+    this.drawHeaders(ctx, network, 84);
+  }
 
+  // Nomi degli strati, abbreviati se le colonne sono più vicine di minGap.
+  drawHeaders(ctx, network, minGap) {
     ctx.fillStyle = theme.muted;
     ctx.font = `12px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const cramped = this.centers.at(-1) - this.centers.at(-2) < 84;
+    const cramped = this.centers.at(-1) - this.centers.at(-2) < minGap;
     this.centers.forEach((x, c) => {
       const name = layerName(network, c - 1);
-      ctx.fillText(cramped ? name.replace('Nascosto ', 'N') : name, x, 12);
+      ctx.fillText(cramped ? name.replace(/^([NFR])[a-z]+ /, '$1') : name, x, 12);
     });
   }
 
@@ -110,7 +126,7 @@ export class NetworkGraph {
     const input = network.inputOf(index);
     for (let j = 0; j < nOut; j++) {
       const first = j * nIn;
-      if (index > 0 || !this.grid) {
+      if (!this.isPicture(index)) {
         for (let i = 0; i < nIn; i++) edges.push({ i, j, k: first + i });
         continue;
       }
@@ -119,7 +135,7 @@ export class NetworkGraph {
         if (input[i]) active.push({ i, j, k: first + i, size: Math.abs(W[first + i] * input[i]) });
       }
       active.sort((a, b) => b.size - a.size);
-      edges.push(...active.slice(0, this.isSelected(0, j) ? 40 : 3));
+      edges.push(...active.slice(0, this.isSelected(index, j) ? 40 : 3));
     }
     return edges;
   }
@@ -134,16 +150,16 @@ export class NetworkGraph {
     for (const { W } of network.layers) for (const w of W) strongest = Math.max(strongest, Math.abs(w));
 
     network.layers.forEach(({ W }, index) => {
-      const fromGrid = this.grid && index === 0;
+      const fromGrid = this.isPicture(index);
       const active = !trace || trace.phase === 'update' || index === activeEdges(trace);
-      const scale = fromGrid ? Math.max(1e-9, ...this.edges[0].map(({ k }) => Math.abs(W[k]))) : strongest;
+      const scale = fromGrid ? Math.max(1e-9, ...this.edges[index].map(({ k }) => Math.abs(W[k]))) : strongest;
       const input = network.inputOf(index);
       let busiest = 1e-9;
       for (const { i, k } of this.edges[index]) busiest = Math.max(busiest, Math.abs(W[k] * input[i]));
 
       for (const { i, j, k } of this.edges[index]) {
-        const from = this.columns[index][i];
-        const to = this.columns[index + 1][j];
+        const from = this.pointOf(index, i);
+        const to = this.pointOf(index + 1, j);
         const strength = Math.abs(W[k]) / scale;
         const chosen = this.isSelected(index, j);
         // Nelle reti grandi si vedono bene solo le linee in cui passa un segnale.
@@ -171,8 +187,8 @@ export class NetworkGraph {
     // Nelle reti grandi conta la dimensione relativa, e i segnali minimi si saltano.
     const scale = this.grid ? Math.max(1e-9, ...this.edges[index].map((e) => Math.abs(signalOf(e)))) : 1;
     for (const edge of this.edges[index]) {
-      const from = this.columns[index][edge.i];
-      const to = this.columns[index + 1][edge.j];
+      const from = this.pointOf(index, edge.i);
+      const to = this.pointOf(index + 1, edge.j);
       const signal = signalOf(edge) / scale;
       if (this.grid && Math.abs(signal) < 0.08) continue;
       const t = forward ? progress : 1 - progress;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { Pool } from '../core/layers.js';
 import { traceSample } from '../core/microscope.js';
 import { Network } from '../core/network.js';
 import { createRandom, gaussian } from '../core/random.js';
@@ -242,4 +243,65 @@ test('trova i vertici di triangoli mai visti', () => {
   for (let s = 0; s < 700; s++) network.trainBatch(sampler.next(32), 1);
   const errors = shapes.slice(0, 300).flatMap(({ x, y }) => vertexErrors(network.forward(x), y));
   assert.ok(errors.reduce((a, b) => a + b) / errors.length < 3.5);
+});
+
+for (const activation of ['tanh', 'relu']) {
+  test(`gradienti corretti con filtri e riduzione: ${activation}`, () => {
+    const random = createRandom(5);
+    for (let round = 0; round < 3; round++) {
+      const network = new Network({ sizes: [144, 3], filters: [2, 3], activation, loss: 'ce', random });
+      assert.deepEqual(network.sizes, [144, 128, 32, 12, 3, 3]);
+      const x = Array.from({ length: 144 }, () => gaussian(random));
+      assert.ok(largestGradientError(network, x, randomTarget('ce', 3, random)) < 1e-6);
+    }
+  });
+}
+
+test('un filtro calcola la stessa somma dei suoi collegamenti', () => {
+  const random = createRandom(4);
+  const network = new Network({ sizes: [144, 3], filters: [2, 3], activation: 'tanh', loss: 'ce', random });
+  network.forward(Array.from({ length: 144 }, () => gaussian(random)));
+  network.layers.filter((l) => l.kind === 'conv').forEach((layer) => {
+    const input = network.inputOf(network.layers.indexOf(layer));
+    layer.z.forEach((z, j) => {
+      const sum = layer.links(j).reduce((total, { i, k }) => total + layer.W[k] * input[i], layer.b[layer.biasOf(j)]);
+      assert.ok(Math.abs(sum - z) < 1e-9);
+    });
+  });
+});
+
+test('la riduzione tiene il valore più grande di ogni quadratino', () => {
+  const pool = new Pool({ from: { maps: 1, side: 4 } });
+  pool.combine([1, 2, 0, 0, 3, -1, 0, 5, -4, -2, 7, 7, -3, -9, 7, 6]);
+  assert.deepEqual([...pool.z], [3, 5, -2, 7]);
+  assert.deepEqual([...pool.toInputs([1, 0, 2, 0])].flatMap((v, i) => (v ? [[i, v]] : [])), [[4, 1], [9, 2]]);
+});
+
+test('inputGradient corrisponde alla pendenza misurata anche con i filtri', () => {
+  const random = createRandom(6);
+  const network = new Network({ sizes: [144, 3], filters: [2, 3], activation: 'tanh', loss: 'ce', random });
+  const x = Array.from({ length: 144 }, () => gaussian(random));
+  for (const node of [{ layer: 0, index: 70 }, { layer: 2, index: 5 }, { layer: 4, index: 1 }]) {
+    network.forward(x);
+    const gradient = network.inputGradient(node);
+    for (let i = 0; i < x.length; i += 7) {
+      const zAt = (shift) => {
+        network.forward(x.with(i, x[i] + shift));
+        return network.layers[node.layer].z[node.index];
+      };
+      assert.ok(Math.abs((zAt(EPSILON) - zAt(-EPSILON)) / (2 * EPSILON) - gradient[i]) < 1e-6);
+    }
+  }
+});
+
+test('i filtri imparano a riconoscere le cifre', { skip: !mnist && 'manca il dataset: npm run data' }, () => {
+  const random = createRandom(2);
+  const network = new Network({ sizes: [PIXELS, 10], filters: [8, 8], activation: 'relu', loss: 'ce', random });
+  const sampler = new Sampler(mnist.train.slice(0, 10000), random);
+  for (let s = 0; s < 300; s++) network.trainBatch(sampler.next(16), 0.1);
+  const correct = mnist.test.slice(0, 500).filter(({ x, label }) => {
+    const output = network.forward(x);
+    return output.indexOf(Math.max(...output)) === label;
+  });
+  assert.ok(correct.length / 500 > 0.8);
 });

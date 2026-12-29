@@ -2,7 +2,7 @@
 
 Small neural networks written from scratch in plain JavaScript, built to be watched while they learn: neurons light up, weights change, and the error travels backwards through the layers.
 
-No frameworks and no dependencies. Backpropagation is written by hand in [`core/network.js`](core/network.js).
+No frameworks and no dependencies. Backpropagation is written by hand in [`core/network.js`](core/network.js) and [`core/layers.js`](core/layers.js), convolutions included.
 
 The interface and the code comments are in Italian.
 
@@ -18,7 +18,7 @@ npm start
 
 Then open http://127.0.0.1:5173.
 
-The handwritten digits exercise also needs the MNIST dataset (about 12 MB). This downloads it from [Google's public mirror](https://storage.googleapis.com/cvdf-datasets/mnist/) and checks the files:
+The two digit exercises also need the MNIST dataset (about 12 MB). This downloads it from [Google's public mirror](https://storage.googleapis.com/cvdf-datasets/mnist/) and checks the files:
 
 ```bash
 npm run data
@@ -46,7 +46,9 @@ In both modes you can:
 | Redraw an image | Predict a pixel's colour from its coordinates | Ready |
 | Handwritten digits | Recognise a digit you draw | Ready |
 | Lines on shapes | Find the corners of a shape and trace its sides | Ready |
-| Convolutional network | Learn filters that detect edges | Planned |
+| Convolutional network | Recognise digits with small filters that slide over the image | Ready |
+
+![A convolutional network reading a hand-drawn digit, with the feature map of every filter](docs/convolution.png)
 
 ![A digit drawn by hand and recognised by the network](docs/digits.png)
 
@@ -56,14 +58,20 @@ In both modes you can:
 
 You can also load your own image in the second exercise. It is cropped and resized in the browser and never uploaded.
 
+### How the networks learn
+
+Every exercise uses supervised learning: each example comes with the right answer. The network makes a guess, the loss measures how wrong it is, backpropagation works out how much each weight contributed, and mini-batch gradient descent nudges the weights to reduce the error. Only the network, the data and the loss change between exercises.
+
 ### Things to try
 
 - **XOR with no hidden layers.** It cannot work: a single layer only draws a straight line.
 - **Spirals with 4 and 3 neurons, then with 8 and 8.** The first network is too small, however long you wait. For the second, use a learning rate of 0.03.
 - **The checkerboard** (*Scacchi*) **with 0 waves, then with 2.** With `x` and `y` alone the default network gets stuck. Adding sines and cosines of the coordinates lets it see fine detail.
 - **Digits with only 500 images.** The network memorises them all and scores 100% on those, but only about 83% on new ones. This is overfitting.
+- **The same digits, with filters.** In one 20-second run, the convolutional network reached 97.5% on the test images with 2,802 parameters. The digits network reached 96.5% with 25,450. With only 500 images the gap grew: 89% against 84%.
+- **Click a point on a feature map** in the convolutional exercise to see the window it looks at. In the microscope you can watch the filters slide.
 - **Shapes with half the pixels erased** (*Pixel cancellati*). The network still places the corners, about 2 pixels off on average.
-- **Find a mistake** (*Trova un errore*), in the digits and shapes exercises, shows a test image the network gets wrong.
+- **Find a mistake** (*Trova un errore*), in the digit and shapes exercises, shows a test image the network gets wrong.
 
 ## Tests
 
@@ -76,8 +84,8 @@ The tests compare the gradients from `backward()` with numerical ones, for every
 ## Project structure
 
 ```text
-core/        network, activations, sampling, step-by-step training
-viz/         network graph, neuron details, loss chart, shared page
+core/        network, layers, activations, sampling, step-by-step training
+viz/         network graphs, neuron details, loss chart, shared page
 exercises/   data and view of each exercise
 tests/       gradient checks and learning tests
 scripts/     dataset download
@@ -92,6 +100,7 @@ Each exercise calls `runLab()` from [`viz/lab.js`](viz/lab.js), which handles th
 |---|---|
 | `title`, `subtitle`, `texts` | Page text and explanations |
 | `loss`, `defaults`, `limits`, `series` | Loss function (`bce`, `mse` or `ce`), starting settings, slider limits, chart lines |
+| `convolutional` | Optional: the hidden layers become blocks of filters followed by pooling |
 | `graphHeight`, `measureEvery` | Optional: graph height in pixels, minimum milliseconds between measurements |
 | `dataControls`, `view` | HTML for its own controls and result panel |
 | `setup({ reload, pick })` | Connects those controls |
