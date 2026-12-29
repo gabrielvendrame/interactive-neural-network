@@ -5,13 +5,19 @@ import { createRandom, randomSeed } from '../core/random.js';
 import { Sampler } from '../core/sampler.js';
 import { format, layerName, nodeName, watchTheme } from './canvas.js';
 import { ConvGraph } from './conv-graph.js';
-import { layout, options } from './layout.js';
+import { layout, learn, options } from './layout.js';
 import { LossChart } from './loss-chart.js';
 import { NetworkGraph } from './network-graph.js';
 import { renderNodeDetail } from './node-detail.js';
 
 const LEARNING_RATES = [0.003, 0.01, 0.03, 0.1, 0.3, 1, 3];
 const FRAME_BUDGET = 10; // ms di calcolo per fotogramma
+
+// Lezione del tour per ogni phase, e per i layer che ne hanno una propria.
+const LESSONS = {
+  input: 'backprop', forward: 'backprop', loss: 'loss', backward: 'backprop/3', update: 'backprop/4',
+  conv: 'convolution', pool: 'pooling',
+};
 
 const $ = (id) => document.getElementById(id);
 const italian = (n) => n.toLocaleString('it-IT');
@@ -22,8 +28,8 @@ export function runLab(exercise) {
 
   const config = { ...exercise.defaults, hidden: [...exercise.defaults.hidden] };
   const speeds = {
-    micro: { values: [0.5, 1, 2, 4, 8, 16, 30], index: 1, unit: 'fasi/s' },
-    train: { values: [1, 5, 20, 60, 200, 600, 2000, Infinity], index: 4, unit: 'passi/s' },
+    micro: { values: [0.5, 1, 2, 4, 8, 16, 30], index: 1, unit: 'phase/s' },
+    train: { values: [1, 5, 20, 60, 200, 600, 2000, Infinity], index: 4, unit: 'step/s' },
   };
 
   let mode = 'micro';
@@ -54,7 +60,7 @@ export function runLab(exercise) {
   const lossChart = new LossChart($('loss'), $('loss-tooltip'), exercise.series);
   const Graph = exercise.convolutional ? ConvGraph : NetworkGraph;
   const maxLayers = exercise.limits.layers ?? 4;
-  const blocks = exercise.convolutional ? { layer: 'Filtri', one: 'un filtro' } : { layer: 'Nascosto', one: 'un neurone' };
+  const blocks = exercise.convolutional ? { layer: 'Conv', one: 'un filter' } : { layer: 'Hidden', one: 'un neurone' };
   const graph = new Graph($('graph'), {
     onSelect(node) {
       selected = node;
@@ -205,12 +211,12 @@ export function runLab(exercise) {
   // --- Testi ---
 
   function renderTexts() {
-    const stats = { Passi: format(steps, 0), Epoche: format(sampler.epoch, 1), ...latest.stats };
+    const stats = { Step: format(steps, 0), Epoch: format(sampler.epoch, 1), ...latest.stats };
     $('stats').innerHTML = Object.entries(stats).map(([label, value]) =>
       `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
 
     const [title, text] = explain();
-    $('explain').innerHTML = `<b>${title}</b>${text}`;
+    $('explain').innerHTML = `<b>${title} ${trace ? learn(LESSONS[network.layers[trace.layer]?.kind] ?? LESSONS[trace.phase], title) : ''}</b>${text}`;
     $('readout').textContent = exercise.texts.readout({ sample, at: probe, output: viewer.output });
 
     renderNodeDetail($('detail'), {
@@ -227,7 +233,7 @@ export function runLab(exercise) {
     if (!trace) {
       return mode === 'train'
         ? ['Punto di prova', exercise.texts.probe]
-        : ['Pronto', 'Avvia, oppure avanza di una fase alla volta: vedrai un esempio attraversare la rete e l’errore tornare indietro.'];
+        : ['Pronto', 'Avvia, oppure avanza di una phase alla volta: vedrai un esempio attraversare la rete e l’errore tornare indietro.'];
     }
     const name = trace.layer === undefined ? '' : layerName(network, trace.layer).toLowerCase();
     const { output } = network;
@@ -235,15 +241,15 @@ export function runLab(exercise) {
       case 'input':
         return ['1. Entra un esempio', exercise.texts.input(sample)];
       case 'forward':
-        return [`2. Avanti: ${name}`, exercise.texts.forward?.(network.layers[trace.layer]) ?? `Ogni neurone somma ingressi × pesi, aggiunge il suo bias e applica ${activationLabel(network.layers[trace.layer].activation)}.`];
+        return [`2. Forward: ${name}`, exercise.texts.forward?.(network.layers[trace.layer]) ?? `Ogni neurone somma input × weight, aggiunge il suo bias e applica ${activationLabel(network.layers[trace.layer].activation)}.`];
       case 'loss':
-        return ['3. Quanto ha sbagliato', `${exercise.texts.loss(output, sample)} La loss vale ${format(trace.loss, 3)}.`];
+        return ['3. Loss: quanto ha sbagliato', `${exercise.texts.loss(output, sample)} La loss vale ${format(trace.loss, 3)}.`];
       case 'backward':
-        return [`4. Indietro: ${name}`, trace.layer === network.layers.length - 1
+        return [`4. Backward: ${name}`, trace.layer === network.layers.length - 1
           ? exercise.texts.outputError(output, sample)
-          : exercise.texts.backward?.(network.layers[trace.layer]) ?? 'Ogni neurone riceve la sua parte di errore attraverso i pesi dello strato successivo. Anello più spesso = più responsabilità.'];
+          : exercise.texts.backward?.(network.layers[trace.layer]) ?? 'Ogni neurone riceve la sua parte di errore attraverso i weight del layer successivo. Anello più spesso = più responsabilità.'];
       default:
-        return ['5. Aggiorna i pesi', `Ogni peso si sposta di −learning rate (${italian(config.learningRate)}) × gradiente. Nella tabella vedi vecchio → nuovo.`];
+        return ['5. Update dei weight', `Ogni weight si sposta di −learning rate (${italian(config.learningRate)}) × gradient. Nella tabella vedi vecchio → nuovo.`];
     }
   }
 
@@ -252,7 +258,7 @@ export function runLab(exercise) {
   function renderControls() {
     const micro = mode === 'micro';
     $('play').textContent = playing ? 'Pausa' : 'Avvia';
-    $('step').textContent = micro ? 'Fase successiva' : 'Un passo';
+    $('step').textContent = micro ? 'Phase successiva' : 'Uno step';
 
     const { values, index, unit } = speeds[mode];
     $('speed').max = values.length - 1;
@@ -264,9 +270,9 @@ export function runLab(exercise) {
 
     $('hidden-layers').innerHTML = config.hidden.map((count, i) => `<div class="layer-row">
         <span>${blocks.layer} ${i + 1}</span>
-        <button data-layer="${i}" data-change="-1" aria-label="Togli ${blocks.one} dallo strato ${i + 1}" ${count === 1 ? 'disabled' : ''}>−</button>
+        <button data-layer="${i}" data-change="-1" aria-label="Togli ${blocks.one} dal layer ${i + 1}" ${count === 1 ? 'disabled' : ''}>−</button>
         <span>${count}</span>
-        <button data-layer="${i}" data-change="1" aria-label="Aggiungi ${blocks.one} allo strato ${i + 1}" ${count === exercise.limits.neurons ? 'disabled' : ''}>+</button>
+        <button data-layer="${i}" data-change="1" aria-label="Aggiungi ${blocks.one} al layer ${i + 1}" ${count === exercise.limits.neurons ? 'disabled' : ''}>+</button>
       </div>`).join('') || `<span class="muted">${exercise.texts.noHidden}</span>`;
     $('add-layer').disabled = config.hidden.length === maxLayers;
     $('remove-layer').disabled = config.hidden.length === 0;

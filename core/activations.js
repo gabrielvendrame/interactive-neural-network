@@ -11,11 +11,14 @@ export const activations = {
     derivative: (z) => (z > 0 ? 1 : 0),
   },
   sigmoid: {
-    label: 'sigmoide',
+    label: 'sigmoid',
     f: (z) => 1 / (1 + Math.exp(-z)),
     derivative: (z, a) => a * (1 - a),
   },
 };
+
+// Nessuna trasformazione: serve per output senza limiti, come i voti del Q-learning.
+export const linear = { label: 'linear', f: (z) => z, derivative: () => 1 };
 
 // Trasforma i valori z in probabilità. Sottrarre il massimo evita numeri enormi.
 export function softmax(z, a) {

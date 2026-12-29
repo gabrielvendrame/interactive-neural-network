@@ -1,8 +1,7 @@
 import { runDigits } from './digits.js';
 
 runDigits({
-  title: 'Cifre scritte a mano',
-  subtitle: 'Disegna un numero: la rete prova a leggerlo.',
+  path: 'cifre',
   defaults: { hidden: [32], activation: 'relu', learningRate: 0.1, batchSize: 32 },
   limits: { neurons: 32, batch: 64 },
   texts: {

@@ -23,12 +23,11 @@ const isFound = (errors) => errors.every((e) => e < CLOSE);
 const randomTest = () => data.test[Math.floor(Math.random() * data.test.length)];
 
 runLab({
-  title: 'Linee sulle forme',
-  subtitle: 'La rete cerca i vertici e traccia i lati.',
+  path: 'linee',
   loss: 'mse',
   defaults: { hidden: [32, 32], activation: 'relu', learningRate: 1, batchSize: 32 },
   limits: { neurons: 32, batch: 64 },
-  series: { train: 'Addestramento', test: 'Verifica' },
+  series: { train: 'Training', test: 'Test' },
   graphHeight: 560,
   measureEvery: 300,
 
@@ -130,13 +129,13 @@ runLab({
   },
 
   texts: {
-    probe: 'Le uscite sono le coordinate dei vertici, da 0 a 1: x va da sinistra a destra, y dall’alto in basso. Unendole si ottengono le linee.',
-    noHidden: 'Nessuno strato nascosto: ogni coordinata è una media pesata dei pixel.',
+    probe: 'Gli output sono le coordinate dei vertici, da 0 a 1: x va da sinistra a destra, y dall’alto in basso. Unendole si ottengono le linee.',
+    noHidden: 'Nessun hidden layer: ogni coordinata è una media pesata dei pixel.',
     input: ({ y }) => `Un ${kinds[config.kind].one}: 784 pixel. La risposta giusta sono le coordinate dei suoi ${y.length / 2} vertici.`,
     loss: (output, { y }) => `I vertici previsti distano in media ${format(average(vertexErrors(output, y)), 1)} pixel da quelli giusti.`,
-    outputError: () => 'Per ogni coordinata: δ = (previsione − valore giusto) × pendenza della sigmoide.',
+    outputError: () => 'Per ogni coordinata: δ = (previsione − valore giusto) × pendenza della sigmoid.',
     readout: ({ sample, at, output }) => {
-      if (sample) return 'Esempio di addestramento';
+      if (sample) return 'Esempio di training';
       if (!at.drawn) return `Errore medio sui vertici: ${format(average(vertexErrors(output, at.y)), 1)} pixel`;
       return at.x.some(Boolean) ? 'Linee tracciate dalla rete sul tuo disegno' : 'Riquadro vuoto: disegna il contorno di una forma.';
     },

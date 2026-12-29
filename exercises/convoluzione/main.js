@@ -1,12 +1,12 @@
 import { format, prepareCanvas, signedColor, theme } from '../../viz/canvas.js';
 import { drawCells } from '../../viz/pixels.js';
+import { learn } from '../../viz/layout.js';
 import { runDigits } from '../cifre/digits.js';
 
 const PER_ROW = 4;
 
 runDigits({
-  title: 'Rete convoluzionale',
-  subtitle: 'Piccoli filtri scorrono sull’immagine e imparano cosa cercare.',
+  path: 'convoluzione',
   convolutional: true,
   defaults: { hidden: [8, 8], activation: 'relu', learningRate: 0.1, batchSize: 16 },
   limits: { neurons: 8, layers: 2, batch: 64 },
@@ -14,26 +14,26 @@ runDigits({
   measureEvery: 1500,
 
   view: `
-    <h2>I filtri del primo strato</h2>
-    <canvas id="filters" role="img" aria-label="Pesi dei filtri del primo strato"></canvas>
+    <h2>I filter del primo layer ${learn('convolution/3', 'filter')}</h2>
+    <canvas id="filters" role="img" aria-label="Weight dei filter del primo layer"></canvas>
     <p class="hint muted" id="filters-hint"></p>`,
 
   draw({ viewer, selected }) {
     drawFilters(viewer.layers[0], selected);
     document.getElementById('filters-hint').textContent = viewer.layers[0].kind === 'conv'
-      ? `Ogni filtro è una griglia 5 × 5 di pesi. Si accende dove c’è inchiostro sul blu e vuoto sul rosso. In tutto la rete ha ${format(viewer.weightCount, 0)} pesi.`
-      : `Senza filtri ogni cifra legge direttamente i pixel, con ${format(viewer.weightCount, 0)} pesi.`;
+      ? `Ogni filter è una griglia 5 × 5 di weight. Si accende dove c’è inchiostro sul blu e vuoto sul rosso. In tutto la rete ha ${format(viewer.weightCount, 0)} parameters.`
+      : `Senza filter ogni cifra legge direttamente i pixel, con ${format(viewer.weightCount, 0)} parameters.`;
   },
 
   texts: {
-    probe: 'Ogni quadratino è una mappa: mostra dove il suo filtro ha trovato qualcosa. Clicca un punto di una mappa per vedere quale finestra sta guardando.',
-    noHidden: 'Nessun filtro: ogni cifra ha un solo stampo di pixel.',
+    probe: 'Ogni quadratino è una feature map: mostra dove il suo filter ha trovato qualcosa. Clicca un punto di una feature map per vedere quale finestra sta guardando.',
+    noHidden: 'Nessun filter: ogni cifra ha un solo stampo di pixel.',
     forward: ({ kind }) => ({
-      conv: 'Ogni filtro scorre su ciò che riceve: in ogni punto somma i valori della finestra × i suoi pesi, sempre gli stessi, e accende la mappa dove trova ciò che cerca.',
-      pool: 'Di ogni quadratino 2 × 2 resta solo il valore più grande: la mappa si rimpicciolisce e conta meno la posizione esatta.',
+      conv: 'Ogni filter scorre su ciò che riceve: in ogni punto somma i valori della finestra × i suoi weight, sempre gli stessi, e accende la feature map dove trova ciò che cerca.',
+      pool: 'Di ogni quadratino 2 × 2 resta solo il valore più grande: la feature map si rimpicciolisce e conta meno la posizione esatta.',
     })[kind],
     backward: ({ kind }) => ({
-      conv: 'In giallo, i punti della mappa responsabili dell’errore. Ogni filtro somma le correzioni di tutti i suoi punti.',
+      conv: 'In giallo, i punti della feature map responsabili dell’errore. Ogni filter somma le correzioni di tutti i suoi punti.',
       pool: 'In giallo, quanto ogni punto ha contribuito all’errore. Tornando indietro, l’errore passa solo dal valore che aveva vinto.',
     })[kind],
   },

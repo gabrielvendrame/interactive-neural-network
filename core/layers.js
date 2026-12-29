@@ -1,4 +1,4 @@
-import { activations } from './activations.js';
+import { activations, linear } from './activations.js';
 import { gaussian } from './random.js';
 
 // combine() calcola z dagli ingressi, toInputs() riporta indietro l'errore,
@@ -7,7 +7,7 @@ import { gaussian } from './random.js';
 class Layer {
   constructor(options) {
     Object.assign(this, options);
-    this.fn = activations[this.activation];
+    this.fn = this.activation === 'linear' ? linear : activations[this.activation];
     this.allocate();
   }
 

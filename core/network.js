@@ -2,7 +2,7 @@ import { softmax } from './activations.js';
 import { Conv, Dense, Pool } from './layers.js';
 
 // Le loss disponibili, con l'attivazione d'uscita e ∂loss/∂z.
-const losses = {
+export const losses = {
   // Sì o no. Usa z per non calcolare mai log(0).
   bce: {
     output: 'sigmoid',
@@ -14,6 +14,17 @@ const losses = {
     output: 'sigmoid',
     value: (z, a, y) => 0.5 * (a - y) ** 2,
     delta: (a, y) => (a - y) * a * (1 - a),
+  },
+  // Valori senza limiti. NaN = nessuna risposta per quell'uscita, che quindi non
+  // si corregge. Gli errori oltre 1 contano come 1, per non dare scossoni.
+  huber: {
+    output: 'linear',
+    value: (z, a, y) => {
+      const error = Math.abs(a - y);
+      if (Number.isNaN(y)) return 0;
+      return error < 1 ? 0.5 * error ** 2 : error - 0.5;
+    },
+    delta: (a, y) => (Number.isNaN(y) ? 0 : Math.max(-1, Math.min(1, a - y))),
   },
   // Una classe fra tante: le uscite sono probabilità che sommano a 1.
   ce: {

@@ -6,7 +6,7 @@ const MAX_POINTS = 800;
 
 // Curva della loss, o di un altro punteggio, nel tempo. series: { chiave: etichetta }, con chiavi train e test.
 export class LossChart {
-  constructor(canvas, tooltip, series, { step = 'passo', digits = 4 } = {}) {
+  constructor(canvas, tooltip, series, { step = 'step', digits = 4 } = {}) {
     this.stepName = step;
     this.digits = digits;
     this.canvas = canvas;

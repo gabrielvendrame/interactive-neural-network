@@ -2,8 +2,9 @@ import { activations } from '../../core/activations.js';
 import { nextGeneration } from '../../core/evolution.js';
 import { Network } from '../../core/network.js';
 import { createRandom, randomSeed } from '../../core/random.js';
+import { about, header } from '../../viz/about.js';
 import { format, prepareCanvas, watchTheme } from '../../viz/canvas.js';
-import { options, segmented } from '../../viz/layout.js';
+import { learn, options, segmented } from '../../viz/layout.js';
 import { LossChart } from '../../viz/loss-chart.js';
 import { NetworkGraph } from '../../viz/network-graph.js';
 import { renderNodeDetail } from '../../viz/node-detail.js';
@@ -26,12 +27,8 @@ const slider = (id, label, { min, max, step }) => `
   </label>`;
 
 document.body.innerHTML = `
-  <header class="top">
-    <h1>Auto sul circuito</h1>
-    <p class="muted">Nessuno insegna a guidare: le reti migliori sopravvivono.</p>
-    <a href="../../index.html">Tutti gli esercizi</a>
-  </header>
-
+  ${header('circuito')}
+  ${about('circuito')}
   <div class="toolbar">
     <button id="play" class="primary"></button>
     <button id="step"></button>
@@ -39,7 +36,7 @@ document.body.innerHTML = `
       <input id="speed" type="range" min="0" max="${SPEEDS.length - 1}" step="1">
       <output id="speed-value" for="speed"></output>
     </label>
-    <button id="restart" title="Riparte dalla prima generazione, con pesi casuali">Ricomincia</button>
+    <button id="restart" title="Riparte dalla prima generation, con weight casuali">Ricomincia</button>
   </div>
 
   <main class="workbench" style="--side: 420px">
@@ -49,18 +46,18 @@ document.body.innerHTML = `
         <button id="redraw" hidden>Ridisegna</button>
         <p class="hint muted">Le auto si tengono quello che hanno imparato. I tornanti le preparano meglio alle piste nuove.</p>
       </fieldset>
-      <fieldset><legend>Rete di ogni auto</legend>
-        ${slider('hidden', 'Neuroni nascosti', { min: 0, max: 10, step: 1 })}
-        <label class="field"><span>Attivazione</span><select id="activation">
+      <fieldset><legend>Network di ogni auto ${learn('layer', 'network e layer')}</legend>
+        ${slider('hidden', 'Neuroni nell’hidden layer', { min: 0, max: 10, step: 1 })}
+        <label class="field"><span>Activation ${learn('activation', 'activation')}</span><select id="activation">
           ${options(Object.entries(activations).map(([key, a]) => [key, a.label]), config.activation)}
         </select></label>
         <p class="hint muted">Cambiare la rete fa ricominciare.</p>
       </fieldset>
-      <fieldset><legend>Evoluzione</legend>
-        ${slider('size', 'Auto', { min: 10, max: 100, step: 10 })}
+      <fieldset><legend>Neuroevolution ${learn('evolution', 'neuroevolution')}</legend>
+        ${slider('size', 'Population (auto)', { min: 10, max: 100, step: 10 })}
         ${slider('survivors', 'Sopravvivono', { min: 1, max: 10, step: 1 })}
-        ${slider('mutation', 'Mutazione dei pesi', { min: 0, max: 1.5, step: 0.05 })}
-        <p class="hint muted">Valgono dalla prossima generazione.</p>
+        ${slider('mutation', 'Mutation dei weight', { min: 0, max: 1.5, step: 0.05 })}
+        <p class="hint muted">Valgono dalla prossima generation.</p>
       </fieldset>
     </aside>
 
@@ -90,7 +87,7 @@ document.body.innerHTML = `
         <dl class="stats" id="stats"></dl>
         <h2>Giri percorsi in ${TIME_LIMIT} secondi</h2>
         <div class="chart">
-          <canvas id="loss" role="img" aria-label="Giri percorsi a ogni generazione"></canvas>
+          <canvas id="loss" role="img" aria-label="Giri percorsi a ogni generation"></canvas>
           <div class="tooltip" id="loss-tooltip" hidden></div>
         </div>
         <div class="legend"><span><i class="key train"></i>Migliore</span><span><i class="key test"></i>Media</span></div>
@@ -119,7 +116,7 @@ let dirty = true;
 let textTime = 0;
 
 const speed = () => SPEEDS[speedIndex];
-const chart = new LossChart($('loss'), $('loss-tooltip'), { train: 'Migliore', test: 'Media' }, { step: 'generazione', digits: 2 });
+const chart = new LossChart($('loss'), $('loss-tooltip'), { train: 'Migliore', test: 'Media' }, { step: 'generation', digits: 2 });
 const graph = new NetworkGraph($('graph'), {
   onSelect(node) {
     selected = node;
@@ -244,7 +241,7 @@ function renderTexts() {
   const running = race.cars.filter((car) => car.running).length;
   const best = Math.max(...race.cars.map((car) => car.distance));
   const stats = {
-    Generazione: format(generation, 0),
+    Generation: format(generation, 0),
     'In pista': `${running} su ${race.cars.length}`,
     'Strada della prima': `${format(best / track.length, 2)} giri`,
     'Giro più veloce': record ? `${format(record, 1)} s` : '–',
@@ -254,7 +251,7 @@ function renderTexts() {
 
   const [title, text] = explain();
   $('explain').innerHTML = `<b>${title}</b>${text}`;
-  $('step').textContent = champions ? 'Nuova generazione' : 'Vai alla selezione';
+  $('step').textContent = champions ? 'Nuova generation' : 'Vai alla selection';
   $('follow').disabled = !chosen;
   $('brain-title').textContent = chosen ? 'La rete dell’auto scelta' : 'La rete della prima auto';
 
@@ -270,16 +267,16 @@ function explain() {
   if (champions) {
     const rest = config.size - champions.length;
     const kept = champions.length === 1 ? 'L’auto che ha fatto più strada resta identica' : `Le ${champions.length} auto che hanno fatto più strada restano identiche`;
-    return ['Selezione', `${kept}. Le altre ${rest} diventano loro copie, con ogni peso spostato un po’ a caso.`];
+    return ['Selection', `${kept}. Le altre ${rest} diventano loro copie, con ogni weight spostato un po’ a caso: è la mutation.`];
   }
   if (unseen) {
     return ['Circuito nuovo', 'Qui non hanno mai guidato: in questa gara usano solo quello che hanno imparato altrove.'];
   }
   if (generation === 1) {
-    return ['Generazione 1: pesi casuali', 'Ogni auto ha la sua rete, che non sa nulla. Il punteggio è la strada fatta: chi tocca il bordo o resta fermo per 2 secondi è fuori.'];
+    return ['Generation 1: weight casuali', 'Ogni auto ha la sua rete, che non sa nulla. Il punteggio, la fitness, è la strada fatta: chi tocca il bordo o resta fermo per 2 secondi è fuori.'];
   }
-  return [`Generazione ${generation}: secondo ${format(race.time, 0)} di ${TIME_LIMIT}`,
-    'Quasi tutte le mutazioni peggiorano la guida. Le poche che la migliorano passano alla generazione dopo.'];
+  return [`Generation ${generation}: secondo ${format(race.time, 0)} di ${TIME_LIMIT}`,
+    'Quasi tutte le mutation peggiorano la guida. Le poche che la migliorano passano alla generation dopo.'];
 }
 
 // --- Controlli ---

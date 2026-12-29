@@ -55,7 +55,7 @@ function randomTarget(loss, size, random) {
   });
 }
 
-for (const loss of ['bce', 'mse', 'ce']) {
+for (const loss of ['bce', 'mse', 'ce', 'huber']) {
   for (const activation of ['tanh', 'relu', 'sigmoid']) {
     for (const sizes of [[2, 1], [2, 4, 1], [3, 5, 4, 2]]) {
       test(`gradienti corretti: ${loss} ${activation} ${sizes.join('-')}`, () => {

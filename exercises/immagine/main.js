@@ -17,8 +17,7 @@ const to255 = (color) => Array.from(color, (v) => v * 255);
 const rgbText = (color) => Array.from(color, (v) => format(v)).join(' · ');
 
 runLab({
-  title: 'Ridisegna un’immagine',
-  subtitle: 'Dalle coordinate di un pixel al suo colore.',
+  path: 'immagine',
   loss: 'mse',
   defaults: { hidden: [16, 16], activation: 'tanh', learningRate: 1, batchSize: 32 },
   limits: { neurons: 16, batch: 64 },
@@ -27,7 +26,7 @@ runLab({
   dataControls: `
     ${segmented('images', 'Immagine', Object.fromEntries(Object.entries(images).map(([k, v]) => [k, v.label])), config.image)}
     <label class="upload">Usa una tua immagine<input id="upload" type="file" accept="image/*"></label>
-    <label class="field"><span>Onde negli ingressi <output id="waves-value">0</output></span>
+    <label class="field"><span>Onde negli input <output id="waves-value">0</output></span>
       <input id="waves" type="range" min="0" max="3" step="1" value="0">
     </label>
     <p class="hint muted">Seni e coseni di x e y: aiutano a vedere i dettagli fini.</p>`,
@@ -112,10 +111,10 @@ runLab({
 
   texts: {
     probe: 'I nodi mostrano come la rete colora il pixel cerchiato. Clicca sull’immagine per spostarlo, clicca un neurone per vedere cosa disegna.',
-    noHidden: 'Nessuno strato nascosto: può disegnare solo sfumature.',
+    noHidden: 'Nessun hidden layer: può disegnare solo sfumature.',
     input: ({ at, y }) => `Il pixel in (${format(at[0])}; ${format(at[1])}) ha colore ${rgbText(y)}. La rete deve indovinarlo dalla sola posizione.`,
     loss: (output, { y }) => `La rete dice ${rgbText(output)}, il colore giusto è ${rgbText(y)} (rosso, verde, blu).`,
-    outputError: () => 'Per ogni colore: δ = (previsione − colore giusto) × pendenza della sigmoide.',
+    outputError: () => 'Per ogni colore: δ = (previsione − colore giusto) × pendenza della sigmoid.',
     readout: ({ sample, at, output }) => {
       const [x, y] = sample ? sample.at : at;
       return `Pixel (${format(x)}; ${format(y)}): ${rgbText(sample ? sample.y : output)}`;

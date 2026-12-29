@@ -1,7 +1,7 @@
 import { format } from '../../viz/canvas.js';
 import { DrawingPad } from '../../viz/drawing-pad.js';
 import { runLab } from '../../viz/lab.js';
-import { segmented } from '../../viz/layout.js';
+import { learn, segmented } from '../../viz/layout.js';
 import { drawInfluence, pixelNames, spread } from '../../viz/pixels.js';
 import { loadMnist, PIXELS, SIDE } from './mnist.js';
 import { normalizeDrawing } from './normalize.js';
@@ -44,7 +44,7 @@ async function fetchBytes(name) {
 function start({ texts, view = '', draw, checks = { train: 500, test: 1000 }, ...custom }) {
   runLab({
     loss: 'ce',
-    series: { train: 'Addestramento', test: 'Verifica' },
+    series: { train: 'Training', test: 'Test' },
     graphHeight: 560,
     measureEvery: 400,
     ...custom,
@@ -52,7 +52,7 @@ function start({ texts, view = '', draw, checks = { train: 500, test: 1000 }, ..
     dataControls: `
       <span>Immagini da studiare</span>
       ${segmented('amount', 'Immagini da studiare', AMOUNTS, String(config.amount))}
-      <p class="hint muted">Con poche immagini la rete le impara a memoria e sbaglia su quelle nuove.</p>`,
+      <p class="hint muted">Con poche immagini la rete le impara a memoria e sbaglia su quelle nuove: è l’overfitting. ${learn('overfitting/2', 'overfitting')}</p>`,
 
     view: `
       <h2>Disegna qui un numero</h2>
@@ -106,7 +106,7 @@ function start({ texts, view = '', draw, checks = { train: 500, test: 1000 }, ..
       const test = evaluate(viewer, checked.test);
       return {
         point: { train: train.loss, test: test.loss },
-        stats: { 'Corretti, già viste': percent(train.accuracy), 'Corretti, mai viste': `${format(test.accuracy * 100, 1)}%` },
+        stats: { 'Training accuracy': percent(train.accuracy), 'Test accuracy': `${format(test.accuracy * 100, 1)}%` },
       };
     },
 
@@ -122,12 +122,12 @@ function start({ texts, view = '', draw, checks = { train: 500, test: 1000 }, ..
     },
 
     texts: {
-      noHidden: 'Nessuno strato nascosto: ogni cifra ha un solo stampo di pixel.',
+      noHidden: 'Nessun hidden layer: ogni cifra ha un solo stampo di pixel.',
       input: ({ label }) => `Un ${label} scritto a mano: 784 pixel, da 0 (vuoto) a 1 (inchiostro pieno).`,
       loss: (output, { label }) => `La rete dice ${best(output)}, la risposta giusta è ${label}, a cui ha dato il ${percent(output[label])}.`,
       outputError: (output, { label }) => `Per ogni cifra: δ = probabilità prevista − probabilità giusta, cioè 1 per la cifra ${label} e 0 per le altre.`,
       readout: ({ sample, at, output }) => {
-        if (sample) return `Esempio di addestramento: è un ${sample.label}`;
+        if (sample) return `Esempio di training: è un ${sample.label}`;
         if (at.drawn && !at.x.some(Boolean)) return 'Riquadro vuoto: disegna con il mouse o con il dito.';
         const guess = `La rete legge ${best(output)} (${percent(Math.max(...output))})`;
         if (at.drawn) return guess;

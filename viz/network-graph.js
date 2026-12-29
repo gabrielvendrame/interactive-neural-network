@@ -115,7 +115,7 @@ export class NetworkGraph {
     const cramped = this.centers.at(-1) - this.centers.at(-2) < minGap;
     this.centers.forEach((x, c) => {
       const name = layerName(network, c - 1);
-      ctx.fillText(cramped ? name.replace(/^([NFR])[a-z]+ /, '$1') : name, x, 12);
+      ctx.fillText(cramped ? name.replace(/^([HCP])[a-z]+ (?=\d)/, '$1') : name, x, 12);
     });
   }
 
@@ -212,6 +212,8 @@ export class NetworkGraph {
     ctx.textBaseline = 'middle';
     const to = this.columns[layer + 1][index];
     const t = nIn > 8 ? 0.2 : 0.36; // vicino alla partenza le linee sono più distanti
+    const [first, second] = this.columns[layer];
+    if (second && (second.y - first.y) * (1 - t) < 16) return; // si coprirebbero a vicenda
     for (let i = 0; i < nIn; i++) {
       const from = this.columns[layer][i];
       const x = from.x + (to.x - from.x) * t;

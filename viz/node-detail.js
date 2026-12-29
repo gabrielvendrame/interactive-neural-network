@@ -14,8 +14,8 @@ export function renderNodeDetail(element, { network, gradients, parent, selected
   const name = (l, i) => nodeName(network, { layer: l, index: i }, names);
 
   if (layer < 0) {
-    element.innerHTML = `<h2>Ingresso ${names.inputs[index]}</h2>
-      <p>Vale <b>${format(network.input[index], 3)}</b>. Gli ingressi non hanno pesi né bias: arrivano dai dati.</p>`;
+    element.innerHTML = `<h2>Input ${names.inputs[index]}</h2>
+      <p>Vale <b>${format(network.input[index], 3)}</b>. Gli input non hanno weight né bias: arrivano dai dati.</p>`;
     return;
   }
 
@@ -41,7 +41,7 @@ export function renderNodeDetail(element, { network, gradients, parent, selected
         <thead><tr><th>Da</th><th>Valore</th></tr></thead>
         <tbody>${links.map(({ i }) => row([name(layer - 1, i), hasInput ? format(input[i], 3) : '–'])).join('')}</tbody>
       </table></div>
-      <p class="formula">Tiene il più grande: <b>${hasOutput ? format(a[index], 3) : '–'}</b>. Qui non ci sono pesi da imparare.</p>`;
+      <p class="formula">Tiene il più grande: <b>${hasOutput ? format(a[index], 3) : '–'}</b>. Qui non ci sono weight da imparare.</p>`;
     return;
   }
 
@@ -69,15 +69,15 @@ export function renderNodeDetail(element, { network, gradients, parent, selected
   rows.push(row(['bias', '', weight(b[own], old?.b[own]), format((before?.b ?? b)[own], 3), ...gradient(gradB, own)]));
 
   const label = activationLabel(activation);
-  const result = activation === 'softmax' ? 'poi softmax, confrontando tutte le uscite' : `poi ${label}(z)`;
+  const result = activation === 'softmax' ? 'poi softmax, confrontando tutti gli output' : `poi ${label}(z)`;
   element.innerHTML = `<h2>${name(layer, index)}</h2>
     <div class="table-scroll"><table>
-      <thead><tr><th>Da</th><th>Valore</th><th>Peso</th><th>Prodotto</th>${gradients ? '<th>Gradiente</th>' : ''}</tr></thead>
+      <thead><tr><th>Da</th><th>Valore</th><th>Weight</th><th>Prodotto</th>${gradients ? '<th>Gradient</th>' : ''}</tr></thead>
       <tbody>${rows.join('')}</tbody>
     </table></div>
     <p class="formula">Somma z = <b>${hasOutput ? format(z[index], 3) : '–'}</b>,
       ${result} = <b>${hasOutput ? format(a[index], 3) : '–'}</b>${
       trace && hasGradient ? `, errore δ = <b>${format(delta[index], 4)}</b>` : ''}</p>
-    ${parent ? '<p class="formula">Per ogni peso: valore ereditato → valore dopo la mutazione.</p>' : ''}
-    ${kind === 'conv' ? '<p class="formula">Questi pesi sono del filtro: tutti i punti della mappa usano gli stessi, perciò il gradiente somma i contributi di tutta la mappa.</p>' : ''}`;
+    ${parent ? '<p class="formula">Per ogni weight: valore ereditato → valore dopo la mutation.</p>' : ''}
+    ${kind === 'conv' ? '<p class="formula">Questi weight sono del filter: tutti i punti della feature map usano gli stessi, perciò il gradient somma i contributi di tutta la feature map.</p>' : ''}`;
 }
